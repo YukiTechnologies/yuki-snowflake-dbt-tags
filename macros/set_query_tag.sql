@@ -77,7 +77,8 @@
   {% set built = yuki_snowflake_dbt_tags.build_query_tag(extra=extra) %}
   {% set query_tag_json = tojson(built["query_tag"]) %}
   {{ log("Setting query_tag to '" ~ query_tag_json ~ "'. Will reset to '" ~ built["original_query_tag"] ~ "' after materialization.") }}
-  {% do run_query("alter session set query_tag = '{}'".format(query_tag_json)) %}
+  {# Snowflake string literals treat backslash as an escape: double backslashes, then quotes, so the stored tag stays valid JSON. #}
+  {% do run_query("alter session set query_tag = '{}'".format(query_tag_json | replace("\\", "\\\\") | replace("'", "''"))) %}
   {{ return(built["original_query_tag"])}}
 {% endmacro %}
 
@@ -88,7 +89,7 @@
 {% macro default__unset_query_tag(original_query_tag) -%}
   {% if original_query_tag %}
     {{ log("Resetting query_tag to '" ~ original_query_tag ~ "'.") }}
-    {% do run_query("alter session set query_tag = '{}'".format(original_query_tag)) %}
+    {% do run_query("alter session set query_tag = '{}'".format(original_query_tag | replace("\\", "\\\\") | replace("'", "''"))) %}
   {% else %}
     {{ log("No original query_tag, unsetting parameter.") }}
     {% do run_query("alter session unset query_tag") %}
